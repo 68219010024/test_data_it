@@ -1,0 +1,16 @@
+# ไฟล์ชั่วคราวและแคช
+__pycache__/
+*.pyc
+.venv/
+
+# ของส่วนตัว / ความลับ ห้ามขึ้น GitHub
+.claude/
+**/secrets.toml
+
+# ของที่ไม่ใช่ตัวงาน
+backup/
+ref_bus/
+ref_five/
+out/
+test_data_it.zip
+slides_prompt.md
