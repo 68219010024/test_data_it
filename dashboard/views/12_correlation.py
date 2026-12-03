@@ -37,6 +37,9 @@ def pair_r(d: pd.DataFrame, a: str, b: str, method: str = "pearson") -> tuple:
     x = d.dropna(subset=[a, b])
     if len(x) < 3 or x[a].nunique() < 2 or x[b].nunique() < 2:
         return np.nan, len(x)
+    if method == "spearman":
+        # สหสัมพันธ์แบบลำดับ = Pearson ของอันดับ (ค่าเท่ากันใช้อันดับเฉลี่ย) ได้ค่าเดียวกับ scipy แต่ไม่ต้องติดตั้ง scipy
+        return float(x[a].rank().corr(x[b].rank())), len(x)
     return float(x[a].corr(x[b], method=method)), len(x)
 
 
