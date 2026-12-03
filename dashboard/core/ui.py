@@ -180,6 +180,11 @@ def topbar(pages: dict, page_name: str) -> None:
     st.markdown(
         f'<div class="fd-crumb">คุณอยู่ที่: <b>{cur_group}</b> › <span class="cur">{page_name}</span>'
         f' · ข้อมูล {D.PERIOD}</div>' + version_badge(), unsafe_allow_html=True)
+    try:
+        from . import tips
+        tips.intro(page_name)       # กล่อง "หน้านี้สื่ออะไร" ใต้เมนู ทุกหน้า
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def version_badge() -> str:

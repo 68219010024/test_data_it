@@ -48,6 +48,15 @@ h4 { font-size: 18px; font-weight: 600; }
 .st-key-fdsub div[data-testid="stPageLink"] a p { font-size: 15px; margin: 0; white-space: nowrap; }
 .st-key-fdnav div[data-testid="stPageLink"] a:hover,
 .st-key-fdsub div[data-testid="stPageLink"] a:hover { transform: translateY(-1px); border-color: var(--water); }
+/* ตัวหนังสือในเมนูต้องไม่ถูกตัด: เมนูหลักขึ้นบรรทัดใหม่ได้ เมนูย่อยเป็นปุ่มกว้างตามความยาวข้อความและขึ้นแถวใหม่เมื่อเต็ม */
+.st-key-fdnav div[data-testid="stPageLink"] a p, .st-key-fdsub div[data-testid="stPageLink"] a p {
+  white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
+  text-align: center; line-height: 1.25; word-break: keep-all; overflow-wrap: anywhere;
+}
+.st-key-fdnav div[data-testid="stPageLink"] a { padding: 6px 10px; }
+.st-key-fdsub [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; gap: 8px !important; }
+.st-key-fdsub [data-testid="stColumn"] { flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; }
+.st-key-fdsub div[data-testid="stPageLink"] a { padding: 6px 16px; white-space: normal; }
 .fd-crumb { font-size: 15px; color: var(--muted); margin: 8px 0 4px; }
 .fd-crumb b { color: var(--text); }
 .fd-crumb .cur { color: var(--water); font-weight: 600; }

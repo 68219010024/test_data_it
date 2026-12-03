@@ -28,18 +28,32 @@ def _csv(path: str) -> pd.DataFrame:
     return pd.read_csv(path, encoding="utf-8-sig")
 
 
+def note_source(path: Path) -> None:
+    """จดว่าหน้านี้อ่านไฟล์ไหน ใช้แสดงปุ่ม "ดูที่มา" ท้ายหน้า (app.py ล้างรายการก่อนเปิดแต่ละหน้า)"""
+    try:
+        st.session_state.setdefault("_srcs", {})[str(path)] = path
+    except Exception:  # noqa: BLE001  จดไม่ได้ก็ไม่ให้หน้าพัง
+        pass
+
+
 def table(name: str, folder: str = "eda") -> pd.DataFrame:
     """อ่านตารางตามชื่อไฟล์ (ไม่ต้องใส่ .csv) คืนตารางว่างถ้าไฟล์หาย"""
     base = {"eda": EDA, "final": FINAL, "clean": CLEAN}[folder]
     p = base / f"{name}.csv"
     if not p.exists():
         return pd.DataFrame()
+    note_source(p)
     return _csv(str(p))
 
 
 @st.cache_data(show_spinner=False)
-def master() -> pd.DataFrame:
+def _master_cached() -> pd.DataFrame:
     return pd.read_csv(FINAL / "master_province_year.csv", encoding="utf-8-sig")
+
+
+def master() -> pd.DataFrame:
+    note_source(FINAL / "master_province_year.csv")
+    return _master_cached()
 
 
 @st.cache_data(show_spinner=False)

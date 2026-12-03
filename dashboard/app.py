@@ -69,6 +69,7 @@ import time  # noqa: E402
 _t0 = time.perf_counter()
 # สถานะกำลังโหลด + ถ้าหน้าใดผิดพลาด แสดงข้อความภาษาไทยและทางแก้ แทนข้อความ error ภาษาอังกฤษ (เกณฑ์ข้อ 3.5.4.2)
 # (สัญญาณ rerun/stop ของ Streamlit สืบทอดจาก BaseException จึงไม่ถูกจับที่นี่)
+st.session_state["_srcs"] = {}   # รายการไฟล์ที่หน้านี้อ่าน ใช้แสดง "ดูที่มา" ท้ายหน้า
 _nav = st.navigation(list(pages.values()), position="hidden")
 try:
     with st.spinner("กำลังโหลดหน้า... (ครั้งแรกอาจใช้เวลา 1-2 วินาที)"):
