@@ -15,7 +15,7 @@ st.markdown("# แนวโน้ม 7 ปี")
 st.markdown("ความเสียหายของประเทศแต่ละปีหนักขึ้นหรือเบาลง ดูได้ทั้งยอดรวม และค่าเฉลี่ยต่อจังหวัดที่มีตัวเลข")
 years, provs = ui.filters(PAGE)
 df = D.filtered(years, provs)
-if not ui.guard_empty(df):
+if not ui.guard_empty(df, need="people"):
     Y = M.yearly(df)
     c = current()
     # ------------------------------------------------------------ คำถาม-คำตอบสั้นของหน้านี้ (คำนวณจากข้อมูลหลังกรอง)

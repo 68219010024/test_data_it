@@ -14,7 +14,7 @@
 # | 5 | พจนานุกรมข้อมูล คุณภาพ 4 ด้าน ส่งออก CSV/Excel/PDF |
 #
 # **กติกาที่ใช้ทั้งเล่ม**
-# - ไม่ลบแถวข้อมูลจริง ตัดเฉพาะแถวรวม แถวหัวซ้ำ และแถวหมายเหตุท้ายตาราง พร้อมบันทึกเหตุผลทุกแถว
+# - ตัดเฉพาะแถวที่ไม่ใช่ข้อมูลจริง คือแถวรวม แถวหัวซ้ำ แถวหมายเหตุท้ายตาราง และแถวที่ซ้ำกันทุกคอลัมน์ในไฟล์ดิบ (เก็บแถวแรก) โดยมีรายการทุกแถวที่ตัดพร้อมเหตุผลและเลขแถวใน Excel (clean_output/rows/)
 # - ค่า 0 เป็นค่าจริง (จังหวัดที่ท่วมแต่ไม่มีผู้เสียชีวิต) ห้ามถือเป็นค่าผิด
 # - ค่าว่าง ไม่เท่ากับ 0 แปลว่าไม่ได้รายงาน ต้องนับแยกและรายงานเป็นข้อจำกัด
 # - ทุกตัวเลขในข้อความคำนวณจากข้อมูล ไม่มีการพิมพ์ค้าง
@@ -214,12 +214,18 @@ def extract(year: int) -> pd.DataFrame:
         [((~is_blank(body[i])) & body[i].map(lambda v: isinstance(v, str)) & to_num(body[i]).notna()) for i in c["agri"]]
     ).values
     out["agri_rai_unparsed"] = False
+    # ลายนิ้วมือของแถว = ทุกคอลัมน์ในชีตดิบ (อำเภอ วันที่ ฯลฯ) ใช้ตัดสินว่าซ้ำจริงหรือแค่ตัวเลขบังเอิญเท่ากัน
+    out["row_fp"] = body.astype(object).fillna("").astype(str).apply(lambda r: "|".join(r), axis=1).values
     out["region"] = clean_name(body[c["region"]]).values if c["region"] is not None else ""
     return out
 
 
 long_raw = pd.concat([extract(y) for y in YEARS], ignore_index=True)
-long_raw["is_data"] = ~(long_raw["is_total"] | long_raw["is_junk"] | long_raw["is_header_dup"])
+_cand = ~(long_raw["is_total"] | long_raw["is_junk"] | long_raw["is_header_dup"])
+# แถวซ้ำจริง = ปีเดียวกัน และทุกคอลัมน์ในไฟล์ดิบเหมือนกัน (เก็บแถวแรก ตัดแถวหลัง)
+_k = (long_raw["year"].astype(str) + "§" + long_raw["row_fp"]).where(_cand)
+long_raw["is_dup"] = _cand & _k.duplicated(keep="first") & long_raw["row_fp"].str.replace("|", "", regex=False).str.strip().ne("")
+long_raw["is_data"] = _cand & ~long_raw["is_dup"]
 print("แถวที่อ่านมาทั้งหมดจาก 7 ไฟล์:", f"{len(long_raw):,}")
 show(long_raw.groupby("year").agg(
     แถวทั้งหมด=("year", "size"),
@@ -227,6 +233,7 @@ show(long_raw.groupby("year").agg(
     แถวรวม=("is_total", "sum"),
     แถวหัวซ้ำ=("is_header_dup", "sum"),
     แถวหมายเหตุหรือว่าง=("is_junk", "sum"),
+    แถวซ้ำที่ตัด=("is_dup", "sum"),
 ).reset_index().rename(columns={"year": "ปี พ.ศ."}))
 
 # %% [markdown]
@@ -237,9 +244,7 @@ show(long_raw.groupby("year").agg(
 issues = []
 for y in YEARS:
     g = long_raw[long_raw["year"] == y]
-    # นับเฉพาะแถวที่มีตัวเลขอย่างน้อย 1 ช่อง ไม่อย่างนั้นแถวว่างทั้งแถวจะถูกนับว่าซ้ำกันเอง
-    gd = g[g["is_data"] & g[METRICS].notna().any(axis=1)]
-    dup_full = gd.duplicated(subset=["province", "people", "households", "deaths", "agri_rai"]).sum()
+    dup_full = int(g["is_dup"].sum())   # ซ้ำทุกคอลัมน์ในไฟล์ดิบ (ไม่ใช่แค่ตัวเลขเท่ากัน)
     as_text = int(sum(g[c + "_as_text"].sum() for c in METRICS))
     unparsed = int(sum(g[c + "_unparsed"].sum() for c in METRICS))
     space_blank = int((g["province_raw"].astype(str).str.strip() == "").sum())
@@ -261,13 +266,13 @@ show(structure_issues)
 # **อ่านผล:** ปี 2564 เป็นปีเดียวที่ตัวเลขถูกเก็บเป็นข้อความพร้อมจุลภาค ถ้าไม่แปลงชนิดข้อมูลก่อน
 # ค่าทั้งคอลัมน์จะกลายเป็นค่าว่างแบบเงียบ ๆ และยอดรวมจะหายไปทั้งปี
 #
-# แถวข้อมูลซ้ำทั้งแถวไม่ได้แปลว่าผิด เพราะหนึ่งอำเภออาจถูกน้ำท่วมหลายครั้งในปีเดียวกันด้วยตัวเลขเท่ากัน
-# จึงนับไว้เป็นข้อสังเกต ไม่ตัดทิ้ง
+# **แถวซ้ำ:** เทียบทุกคอลัมน์ในไฟล์ดิบ (อำเภอ วันที่ ประเภทภัย ฯลฯ) ไม่ใช่แค่จังหวัดกับตัวเลข เพราะอำเภอต่างกันอาจมีตัวเลขเท่ากันโดยบังเอิญ
+# ถ้าทุกช่องเหมือนกันหมดถือว่าเป็นการบันทึกซ้ำ จึงเก็บแถวแรกและตัดแถวหลัง รายการแถวที่ตัดทั้งหมดอยู่ใน clean_output/rows/
 
 # %%
 g65 = long_raw[long_raw["is_data"] & (long_raw["year"] == 2565) & (long_raw["people"] > 0)]
 sample_dup = g65.duplicated(subset=["province", "people", "households", "deaths", "agri_rai"], keep=False)
-print("ตัวอย่างแถวที่ค่าซ้ำกันทั้งแถวในปี 2565 (ไม่ตัดทิ้ง เพราะหนึ่งอำเภอถูกท่วมได้หลายครั้งในปีเดียวกัน):")
+print("ตัวอย่างแถวที่ค่าตัวเลขซ้ำกันแต่ไม่ซ้ำทุกคอลัมน์ในปี 2565 (เก็บไว้ เพราะอำเภอหรือวันที่ต่างกัน):")
 show(g65[sample_dup.values][["excel_row", "province", "people", "households", "deaths", "agri_rai"]].head(8))
 
 # %% [markdown]
@@ -365,11 +370,11 @@ print()
 print("=== สรุปขั้นที่ 1 ===")
 print(f"อ่านไฟล์ดิบ 7 ไฟล์ {len(profile_raw)} ชีต พบชีตว่าง {int((profile_raw['ชีตว่าง']=='ใช่').sum())} ชีต")
 print(f"แถวที่อ่านมาทั้งหมด {len(long_raw):,} แถว เป็นแถวข้อมูลจริง {int(long_raw['is_data'].sum()):,} แถว")
-print(f"แถวรวมที่ต้องตัด {int(long_raw['is_total'].sum()):,} แถว (ถ้าไม่ตัดจะนับซ้ำ)")
+print(f"แถวรวมที่ต้องตัด {int(long_raw['is_total'].sum()):,} แถว (ถ้าไม่ตัดจะนับซ้ำ) และแถวซ้ำทุกคอลัมน์ {int(long_raw['is_dup'].sum()):,} แถว")
 print(f"ชื่อจังหวัดที่ไม่ซ้ำกัน {prov_year.shape[0]} ชื่อ ไม่พบปัญหาการสะกดต่างกัน")
 print(f"ค่าติดลบที่พบ {int(sum((data_rows[m] < 0).sum() for m in METRICS))} เซลล์")
 log_step("ขั้น 1 ตรวจโครงสร้าง", "long_raw", len(long_raw), int(long_raw["is_data"].sum()),
-         "ติดธงแถวรวม แถวหัวซ้ำ แถวหมายเหตุ ยังไม่ตัดออกจริง")
+         "ตัดแถวรวม แถวหัวซ้ำ แถวหมายเหตุ และแถวซ้ำทุกคอลัมน์ออกจากแถวที่ใช้วิเคราะห์ (รายการอยู่ใน clean_output/rows/)")
 
 # %% [markdown]
 # # ขั้นที่ 2/5 ค่าว่างและค่า 0
@@ -639,20 +644,31 @@ for y in YEARS:
         raw_sum = float(g_all[m].sum())
         std_sum = float(g_data[m].sum())
         ft = file_total(y, m)
+        dup_sum = float(g_all.loc[g_all["is_dup"], m].sum())   # ยอดในแถวซ้ำที่ตัด (ไฟล์ดิบนับรวมไว้ในแถวรวมของมันเอง)
+        if pd.isna(ft):
+            status = "ไม่มีแถวรวมให้เทียบ"
+        elif abs(std_sum - ft) < 0.5:
+            status = "ตรง"
+        elif abs(std_sum + dup_sum - ft) < 0.5:
+            status = "ตรง หลังบวกแถวซ้ำที่ตัดคืน"
+        else:
+            status = "ไม่ตรง"
         bridge.append({
             "ปี พ.ศ.": y, "ตัวชี้วัด": STD_TH[m],
             "ยอดดิบ (รวมแถวรวม)": raw_sum,
             "ยอดมาตรฐาน (ตัดแถวรวมแล้ว)": std_sum,
             "ถ้าไม่ตัดจะนับเกิน": raw_sum - std_sum,
             "แถวรวมที่ไฟล์เขียนไว้": ft,
+            "แถวซ้ำที่ตัด (ยอด)": dup_sum,
             "ผลต่างจากไฟล์": np.nan if pd.isna(ft) else std_sum - ft,
-            "ตรงกันไหม": "ไม่มีแถวรวมให้เทียบ" if pd.isna(ft) else ("ตรง" if abs(std_sum - ft) < 0.5 else "ไม่ตรง"),
+            "ตรงกันไหม": status,
         })
 reconciliation = pd.DataFrame(bridge)
 save_csv(reconciliation, "reconciliation_bridge", CLEAN)
 show(reconciliation, 40)
 
-ok = int((reconciliation["ตรงกันไหม"] == "ตรง").sum())
+ok_strict = int((reconciliation["ตรงกันไหม"] == "ตรง").sum())
+ok = int(reconciliation["ตรงกันไหม"].str.startswith("ตรง").sum())   # ตรงทั้งแบบตรงๆ และแบบตรงหลังบวกแถวซ้ำที่ตัดคืน
 nocmp = int((reconciliation["ตรงกันไหม"] == "ไม่มีแถวรวมให้เทียบ").sum())
 bad = int((reconciliation["ตรงกันไหม"] == "ไม่ตรง").sum())
 print()
@@ -917,9 +933,9 @@ show(quality)
 # %%
 before_after_tbl = pd.DataFrame([{
     "รายการ": "จำนวนแถวที่อ่านจากไฟล์ดิบ", "ก่อน": f"{len(long_raw):,}", "หลัง": f"{len(long_raw):,}",
-    "หมายเหตุ": "ไม่ลบแถวข้อมูลจริงแม้แต่แถวเดียว"}, {
+    "หมายเหตุ": "นับทุกแถวที่อ่านได้ รวมแถวรวมและหมายเหตุ"}, {
     "รายการ": "แถวที่นำไปรวมยอด", "ก่อน": f"{len(long_raw):,}", "หลัง": f"{len(data_rows):,}",
-    "หมายเหตุ": f"ตัดแถวรวม {int(long_raw['is_total'].sum())} แถว แถวหัวซ้ำ {int(long_raw['is_header_dup'].sum())} แถว แถวหมายเหตุ {int(long_raw['is_junk'].sum())} แถว"}, {
+    "หมายเหตุ": f"ตัดแถวรวม {int(long_raw['is_total'].sum())} แถว แถวหัวซ้ำ {int(long_raw['is_header_dup'].sum())} แถว แถวหมายเหตุ {int(long_raw['is_junk'].sum())} แถว แถวซ้ำทุกคอลัมน์ {int(long_raw['is_dup'].sum())} แถว"}, {
     "รายการ": "จำนวนแถวในตารางมาตรฐาน", "ก่อน": "-", "หลัง": f"{len(master):,}",
     "หมายเหตุ": "คู่จังหวัด-ปีที่มีบันทึก (77 จังหวัดไม่ได้มีบันทึกครบทุกปี) 6 คอลัมน์ตามโจทย์"}, {
     "รายการ": "ชื่อจังหวัดที่ไม่ซ้ำกัน", "ก่อน": f"{long_raw['province_raw'].nunique():,}",
@@ -966,4 +982,4 @@ print()
 print("=== สรุปเล่ม 1 ===")
 print(f"ตารางมาตรฐาน {len(master):,} แถว ครอบคลุม {master['province'].nunique()} จังหวัด {len(YEARS)} ปี")
 print(f"กระทบยอดกับแถวรวมของไฟล์: ตรง {ok} รายการ ไม่ตรง {bad} รายการ ไม่มีแถวรวมให้เทียบ {nocmp} รายการ")
-print(f"ไม่ลบแถวข้อมูลจริงแม้แต่แถวเดียว ตัดเฉพาะแถวรวม/แถวหัวซ้ำ/แถวหมายเหตุ รวม {len(long_raw) - len(data_rows):,} แถว")
+print(f"ตัดเฉพาะแถวรวม/แถวหัวซ้ำ/แถวหมายเหตุ/แถวซ้ำทุกคอลัมน์ รวม {len(long_raw) - len(data_rows):,} แถว (ไม่ลบแถวข้อมูลที่ไม่ซ้ำ)")

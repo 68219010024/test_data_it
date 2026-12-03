@@ -44,6 +44,7 @@ def rows_of(year):
     """คืนค่า (ชื่อจังหวัด, ผู้ได้รับผลกระทบ) ของแถวข้อมูลจริง ตัดแถวรวม/หมายเหตุออกด้วยวิธีเขียนใหม่"""
     df = pd.read_excel(RAW / FILES[year], sheet_name=SHEETS[year], header=None)
     out = []
+    seen = set()   # แถวที่ซ้ำกันทุกคอลัมน์ในไฟล์ดิบ นับครั้งเดียว (ตรงกับกติกาของเล่ม 1)
     for i in range(START[year], len(df)):
         prov = df.iat[i, PROV[year]]
         name = "" if pd.isna(prov) else " ".join(str(prov).split())
@@ -58,6 +59,10 @@ def rows_of(year):
         if year == 2568 and ("ผลรวม" in str(df.iat[i, 0]) or "ผลรวม" in str(df.iat[i, 1])):
             # ปี 2568 มีทั้งแถวผลรวมรายภาค (คำอยู่ช่องที่ 2) และแถวผลรวมใหญ่ (คำอยู่ช่องที่ 1)
             continue
+        fp = "|".join("" if pd.isna(v) else str(v) for v in df.iloc[i].tolist())
+        if fp in seen:
+            continue
+        seen.add(fp)
         out.append((name, num(df.iat[i, PEOPLE[year]])))
     return out
 

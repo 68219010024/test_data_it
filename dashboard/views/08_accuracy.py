@@ -21,7 +21,8 @@ log = D.table("cleaning_log", "clean")
 cmap = D.table("column_map", "clean")
 m = D.master()
 
-ok = int((bridge["ตรงกันไหม"] == "ตรง").sum()) if len(bridge) else 0
+ok = int(bridge["ตรงกันไหม"].str.startswith("ตรง").sum()) if len(bridge) else 0       # ตรงทันที + ตรงหลังบวกแถวซ้ำที่ตัดคืน
+ok_strict = int((bridge["ตรงกันไหม"] == "ตรง").sum()) if len(bridge) else 0
 bad = int((bridge["ตรงกันไหม"] == "ไม่ตรง").sum()) if len(bridge) else 0
 nocmp = int((bridge["ตรงกันไหม"] == "ไม่มีแถวรวมให้เทียบ").sum()) if len(bridge) else 0
 years_cmp = bridge.loc[bridge["ตรงกันไหม"] != "ไม่มีแถวรวมให้เทียบ", "ปี พ.ศ."].nunique() if len(bridge) else 0
@@ -90,7 +91,7 @@ ui.question("ตัวเลขที่เรานับ ตรงกับย
             f"อีก {nocmp} ช่องเป็นปี 2567 ที่ไฟล์ไม่มียอดรวมให้เทียบ")
 
 c1, c2, c3 = st.columns(3)
-ui.stat(c1, "ช่องที่ตรง", str(ok), f"จาก {ok + bad} ช่องที่เทียบได้", "คำนวณ", "", "teal")
+ui.stat(c1, "ช่องที่ตรง", str(ok), f"จาก {ok + bad} ช่องที่เทียบได้ (ตรงทันที {ok_strict} + ตรงหลังบวกแถวซ้ำที่ตัดคืน {ok - ok_strict})", "คำนวณ", "", "teal")
 ui.stat(c2, "ช่องที่ไม่ตรง", str(bad), "ช่อง", "คำนวณ", "", "danger")
 ui.stat(c3, "ไม่มียอดรวมให้เทียบ", str(nocmp), "ช่อง (ปี 2567)", "คำนวณ", "", "muted")
 

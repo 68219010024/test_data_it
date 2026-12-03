@@ -46,6 +46,8 @@ SPEC = [
     ("ข้อมูลที่ไม่มี", "23_missing.py", False),
     ("คู่มือย่อ", "24_guide.py", False),
     ("แผนผังความเสียหาย", "25_tree.py", False),
+    ("ก่อน-หลังทำความสะอาด", "26_before_after.py", False),
+    ("เจาะลึกรายอำเภอ", "27_district.py", False),
 ]
 
 pages = {
@@ -88,6 +90,9 @@ except Exception as _err:  # noqa: BLE001
         _c3.page_link(pages["หน้าแรก"], label="กลับหน้าแรก", icon=":material/home:")
     with st.expander("รายละเอียดสำหรับผู้พัฒนา"):
         st.code(f"{type(_err).__name__}: {_err}\n\n" + traceback.format_exc()[-1500:])
+from core import tips as _tips  # noqa: E402
+
+_tips.render(st.session_state.get("page_name", ""))   # กล่อง "อ่านแล้วได้อะไร / เงินควรไปทางไหน" ท้ายทุกหน้า
 _ms = (time.perf_counter() - _t0) * 1000
 _log = st.session_state.setdefault("_timing", [])
 _log.append(_ms)

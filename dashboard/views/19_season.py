@@ -214,4 +214,21 @@ with st.expander("ดูตารางรายเดือนทั้งห�
     ui.table(long, height=380, fmt={"สัดส่วนภายในปี (%)": "{:,.1f}"})
 ui.download(long, "สัดส่วนรายเดือน")
 
+# ------------------------------------------------------------ แยกรายภาค (ปี 2567 ปีเดียว)
+sr = D.table("season_region_2567", "final")
+if len(sr):
+    ui.section("แต่ละภาคท่วมคนละเดือน (ปี 2567 ปีเดียว)",
+               "ภาพรวมทั้งประเทศบังคับให้เตรียมพร้อมเดือนเดียวกันทุกภาค แต่ข้อมูลรายภาคแสดงว่าไม่ควร")
+    hm = sr.pivot(index="region", columns="month", values="share_pct").reindex(columns=MON).fillna(0)
+    fig = C.heat(hm.values, [M.MONTHS_TH[m - 1] for m in MON], hm.index.tolist(), "% ของบันทึกในภาค", height=300,
+                 text=hm.round(0).astype(int).values)
+    C.show(fig)
+    peak = {r: int(hm.loc[r].idxmax()) for r in hm.index}
+    ui.explain(
+        " · ".join(f"{r} สูงสุดเดือน{M.MONTHS_TH[m - 1]} ({hm.loc[r, m]:.0f}%)" for r, m in peak.items()),
+        "ภาคใต้ท่วมปลายปี ส่วนภาคอื่นท่วมกลางปี การกำหนดวันเตรียมพร้อมเดียวกันทั้งประเทศจึงผิดสำหรับบางภาค",
+        "ให้แต่ละภาคกำหนดวันเตรียมของ คน และเงินสำรองตามเดือนของภาคตัวเอง",
+        n=int(sr["rows"].sum()), period="พ.ศ. 2567",
+        limit="ไฟล์ดิบมีทั้งภาคและวันที่เฉพาะปี 2567 จึงยืนยันรูปแบบนี้ได้ปีเดียว ควรเก็บข้อมูลภาค-เดือนของปีอื่นเพิ่มเพื่อยืนยัน")
+
 ui.findings(F.build(["season"]))

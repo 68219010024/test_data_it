@@ -153,7 +153,8 @@ if cmp_years:
     tot_by = {k: sum(v) for k, v in ser.items()}
     top_crop = max(tot_by, key=tot_by.get)
     ui.question("ค่าประมาณเงินช่วยเหลือมาจากพืชประเภทไหนมากที่สุด",
-                f"{top_crop} คิดเป็น {tot_by[top_crop] / sum(tot_by.values()) * 100:.0f}% ของค่าประมาณปี {cmp_years[0]}-{cmp_years[-1]}")
+                (f"{top_crop} คิดเป็น {tot_by[top_crop] / sum(tot_by.values()) * 100:.0f}% ของค่าประมาณปี {cmp_years[0]}-{cmp_years[-1]}"
+                 if sum(tot_by.values()) > 0 else "ช่วงที่เลือกไม่มีพื้นที่เกษตรเสียหาย จึงไม่มีค่าประมาณ"))
     k1, k2 = st.columns(2)
     with k1:
         st.markdown(f"**{ui.term('ค่าประมาณขั้นสูง')} แยกตามประเภทพืช (ล้านบาท ตามอัตราที่เลือก)**")

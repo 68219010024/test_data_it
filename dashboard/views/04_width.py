@@ -20,7 +20,7 @@ ui.formula([("ผู้ได้รับผลกระทบรวมทั้
 years, provs = ui.filters(PAGE)
 df = D.filtered(years, provs)
 
-if not ui.guard_empty(df):
+if not ui.guard_empty(df, need="people"):
     Y = M.yearly(df)
     c = current()
     idx = [str(i) for i in Y.index]

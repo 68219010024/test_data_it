@@ -14,3 +14,11 @@ ref_five/
 out/
 test_data_it.zip
 slides_prompt.md
+screenshots/
+manual/
+
+# checkpoint ของโน้ตบุ๊ก
+.ipynb_checkpoints/
+
+# สคริปต์สำรวจที่ใช้ตอนทำงาน เก็บไว้ในเครื่อง ไม่ขึ้น GitHub
+scripts/archive/
